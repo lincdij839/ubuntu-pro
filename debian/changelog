@@ -1,0 +1,15 @@
+holysecure (1.0.0-1) jammy; urgency=medium
+
+  * Initial release
+  * 支持 23,000+ Ubuntu 包的安全维护
+  * 集成 845+ 安全工具
+  * 自动化补丁管理
+  * CVE 漏洞跟踪和修复
+  * 内核实时补丁支持
+  * CIS 基准检查
+  * FIPS 140-2/3 合规性
+  * 入侵检测系统
+  * 容器安全扫描
+  * Ubuntu Pro ESM 集成
+
+ -- HolySecure Team <team@holysecure.org>  Thu, 12 Feb 2026 10:00:00 +0800

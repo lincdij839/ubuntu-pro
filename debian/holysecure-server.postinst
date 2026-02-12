@@ -1,0 +1,82 @@
+#!/bin/bash
+set -e
+
+case "$1" in
+    configure)
+        # 创建系统用户
+        if ! getent passwd holysecure > /dev/null; then
+            useradd --system --home-dir /var/lib/holysecure \
+                    --shell /usr/sbin/nologin \
+                    --comment "HolySecure Server" holysecure
+        fi
+        
+        # 创建必要的目录
+        mkdir -p /etc/holysecure/certs
+        mkdir -p /var/lib/holysecure
+        mkdir -p /var/log/holysecure
+        
+        # 设置权限
+        chown -R holysecure:holysecure /var/lib/holysecure
+        chown -R holysecure:holysecure /var/log/holysecure
+        chmod 750 /etc/holysecure
+        chmod 750 /var/lib/holysecure
+        chmod 750 /var/log/holysecure
+        
+        # 生成默认配置
+        if [ ! -f /etc/holysecure/server.conf ]; then
+            cat > /etc/holysecure/server.conf << 'EOF'
+# HolySecure Server 配置
+listen_address = "0.0.0.0"
+grpc_port = 50051
+http_port = 8080
+
+# 数据库配置
+db_host = "localhost"
+db_port = 5432
+db_name = "holysecure"
+db_user = "holysecure"
+db_password = "changeme"
+
+# Redis 配置
+redis_host = "localhost"
+redis_port = 6379
+
+# TLS 证书路径
+tls_cert = "/etc/holysecure/certs/server.crt"
+tls_key = "/etc/holysecure/certs/server.key"
+ca_cert = "/etc/holysecure/certs/ca.crt"
+EOF
+            chown holysecure:holysecure /etc/holysecure/server.conf
+            chmod 640 /etc/holysecure/server.conf
+        fi
+        
+        # 初始化数据库
+        if command -v psql > /dev/null; then
+            echo "正在初始化数据库..."
+            sudo -u postgres psql -c "CREATE DATABASE holysecure;" 2>/dev/null || true
+            sudo -u postgres psql -c "CREATE USER holysecure WITH PASSWORD 'changeme';" 2>/dev/null || true
+            sudo -u postgres psql -c "GRANT ALL PRIVILEGES ON DATABASE holysecure TO holysecure;" 2>/dev/null || true
+            
+            # 导入数据库架构
+            if [ -f /usr/share/holysecure/data/tools_database.sql ]; then
+                sudo -u postgres psql -d holysecure -f /usr/share/holysecure/data/tools_database.sql 2>/dev/null || true
+            fi
+        fi
+        
+        # 重新加载 systemd
+        systemctl daemon-reload
+        
+        echo "HolySecure Server 安装完成！"
+        echo ""
+        echo "重要: 请修改数据库密码："
+        echo "  sudo nano /etc/holysecure/server.conf"
+        echo ""
+        echo "使用以下命令启动服务："
+        echo "  sudo systemctl start holysecure-server"
+        echo "  sudo systemctl enable holysecure-server"
+        ;;
+esac
+
+#DEBHELPER#
+
+exit 0

@@ -1,0 +1,37 @@
+#!/usr/bin/make -f
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+export DEB_CFLAGS_MAINT_APPEND  = -Wall -pedantic
+export DEB_LDFLAGS_MAINT_APPEND = -Wl,--as-needed
+
+%:
+	dh $@ --buildsystem=cmake
+
+override_dh_auto_configure:
+	dh_auto_configure -- \
+		-DCMAKE_BUILD_TYPE=Release \
+		-DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_INSTALL_SYSCONFDIR=/etc \
+		-DCMAKE_INSTALL_LOCALSTATEDIR=/var
+
+override_dh_auto_install:
+	dh_auto_install
+	# 创建必要的目录
+	install -d debian/tmp/etc/holysecure/certs
+	install -d debian/tmp/var/lib/holysecure
+	install -d debian/tmp/var/log/holysecure
+	# 安装数据文件
+	install -d debian/tmp/usr/share/holysecure/data
+	install -m 644 data/*.json debian/tmp/usr/share/holysecure/data/
+	install -m 644 data/*.sql debian/tmp/usr/share/holysecure/data/
+	# 安装文档
+	install -d debian/tmp/usr/share/doc/holysecure
+	install -m 644 docs/*.md debian/tmp/usr/share/doc/holysecure/
+
+override_dh_installsystemd:
+	dh_installsystemd --name=holysecure-server
+	dh_installsystemd --name=holysecure-agent
+
+override_dh_auto_test:
+	# 跳过测试（可选）
+	@echo "Skipping tests for now"

@@ -1,0 +1,118 @@
+Source: holysecure
+Section: admin
+Priority: optional
+Maintainer: HolySecure Team <team@holysecure.org>
+Build-Depends: debhelper-compat (= 13),
+               cmake (>= 3.15),
+               g++ (>= 10),
+               libssl-dev (>= 3.0),
+               libpq-dev (>= 14),
+               libhiredis-dev,
+               libjsoncpp-dev,
+               pkg-config,
+               systemd
+Standards-Version: 4.6.0
+Homepage: https://github.com/holysecure/holysecure
+Vcs-Browser: https://github.com/holysecure/holysecure
+Vcs-Git: https://github.com/holysecure/holysecure.git
+
+Package: holysecure-server
+Architecture: any
+Depends: ${shlibs:Depends},
+         ${misc:Depends},
+         postgresql (>= 14),
+         redis-server (>= 6.0),
+         openssl (>= 3.0)
+Recommends: nginx,
+            certbot
+Suggests: grafana,
+          prometheus
+Description: HolySecure 服务器 - Ubuntu Pro 替代方案
+ HolySecure 是一个企业级 Linux 服务器安全和补丁管理系统，
+ 提供对 23,000+ Ubuntu 包的扩展安全维护 (ESM)。
+ .
+ 此包包含服务器组件，用于管理多个客户端代理。
+
+Package: holysecure-agent
+Architecture: any
+Depends: ${shlibs:Depends},
+         ${misc:Depends},
+         openssl (>= 3.0),
+         systemd
+Recommends: ubuntu-advantage-tools,
+            apparmor,
+            auditd
+Suggests: docker.io,
+          containerd
+Description: HolySecure 客户端代理
+ HolySecure 客户端代理运行在受管理的服务器上，
+ 负责执行安全扫描、应用补丁和监控系统状态。
+ .
+ 此包包含客户端代理和相关工具。
+
+Package: holysecure-cli
+Architecture: any
+Depends: ${shlibs:Depends},
+         ${misc:Depends}
+Recommends: holysecure-agent
+Description: HolySecure 命令行工具
+ HolySecure CLI 提供命令行界面来管理安全工具、
+ 检查系统状态和执行安全操作。
+
+Package: holysecure-tools
+Architecture: all
+Depends: ${misc:Depends},
+         holysecure-cli,
+         python3 (>= 3.10),
+         python3-pip
+Recommends: aide,
+            clamav,
+            lynis,
+            rkhunter,
+            tripwire,
+            fail2ban,
+            ufw,
+            apparmor,
+            auditd
+Suggests: nmap,
+          wireshark,
+          tcpdump,
+          docker.io,
+          kubernetes-client
+Description: HolySecure 安全工具集
+ 包含 845+ 集成的安全工具，覆盖扫描、加固、
+ 监控、合规性检查等功能。
+ .
+ 此包提供工具注册表和管理系统。
+
+Package: holysecure-data
+Architecture: all
+Depends: ${misc:Depends}
+Description: HolySecure 数据文件
+ 包含工具数据库、CVE 映射、合规性规则等数据文件。
+
+Package: holysecure
+Architecture: all
+Depends: ${misc:Depends},
+         holysecure-agent,
+         holysecure-cli,
+         holysecure-tools,
+         holysecure-data
+Recommends: holysecure-server
+Description: HolySecure 完整安装 (元包)
+ HolySecure 是一个企业级 Linux 服务器安全和补丁管理系统。
+ .
+ 此元包安装完整的 HolySecure 系统，包括：
+  - 客户端代理
+  - CLI 工具
+  - 安全工具集 (845+ 工具)
+  - 数据文件
+ .
+ 功能特性：
+  - 自动化补丁管理
+  - CVE 漏洞跟踪
+  - 内核实时补丁
+  - 合规性检查 (CIS, FIPS, PCI-DSS, HIPAA)
+  - 入侵检测系统
+  - 容器安全扫描
+  - 23,000+ Ubuntu 包覆盖

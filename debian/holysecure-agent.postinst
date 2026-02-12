@@ -1,0 +1,48 @@
+#!/bin/bash
+set -e
+
+case "$1" in
+    configure)
+        # 创建必要的目录
+        mkdir -p /etc/holysecure/certs
+        mkdir -p /var/lib/holysecure
+        mkdir -p /var/log/holysecure
+        
+        # 设置权限
+        chmod 750 /etc/holysecure
+        chmod 750 /var/lib/holysecure
+        chmod 750 /var/log/holysecure
+        
+        # 生成默认配置（如果不存在）
+        if [ ! -f /etc/holysecure/agent.conf ]; then
+            cat > /etc/holysecure/agent.conf << 'EOF'
+# HolySecure Agent 配置
+server_address = "localhost:50051"
+heartbeat_interval = 60
+auto_apply_patches = false
+enable_livepatch = true
+
+# TLS 证书路径
+client_cert = "/etc/holysecure/certs/client.crt"
+client_key = "/etc/holysecure/certs/client.key"
+ca_cert = "/etc/holysecure/certs/ca.crt"
+EOF
+        fi
+        
+        # 重新加载 systemd
+        systemctl daemon-reload
+        
+        echo "HolySecure Agent 安装完成！"
+        echo ""
+        echo "使用以下命令启动服务："
+        echo "  sudo systemctl start holysecure-agent"
+        echo "  sudo systemctl enable holysecure-agent"
+        echo ""
+        echo "查看状态："
+        echo "  sudo systemctl status holysecure-agent"
+        ;;
+esac
+
+#DEBHELPER#
+
+exit 0

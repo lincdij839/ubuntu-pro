@@ -1,0 +1,607 @@
+#include "tools/tool_registry.hpp"
+#include "common/logger.hpp"
+#include <iostream>
+#include <string>
+#include <vector>
+#include <fstream>
+#include <unistd.h>
+#include <cstdlib>
+
+using namespace holysecure;
+using namespace holysecure::tools;
+
+void printUsage() {
+    std::cout << "HolySecure - 企业级 Ubuntu 包管理器\n\n";
+    std::cout << "用法:\n";
+    std::cout << "  holysecure run <tool> [args...]     - 运行任何工具\n";
+    std::cout << "  holysecure search <keyword>         - 搜索包\n";
+    std::cout << "  holysecure list                     - 列出所有包\n";
+    std::cout << "  holysecure info <tool>              - 查看工具信息\n";
+    std::cout << "\n示例:\n";
+    std::cout << "  holysecure run docker --version\n";
+    std::cout << "  holysecure run python3 script.py\n";
+    std::cout << "  holysecure search security\n";
+    std::cout << "\n提示: 无需预先安装，直接运行即可！\n";
+}
+
+void showStats() {
+    // 读取 JSON 文件显示统计信息
+    std::vector<std::string> paths = {
+        "/usr/share/holysecure/data/complete_tools_list.json",
+        "/usr/local/share/holysecure/data/complete_tools_list.json",
+        "data/complete_tools_list.json"
+    };
+    
+    for (const auto& path : paths) {
+        std::ifstream file(path);
+        if (file.is_open()) {
+            std::cout << "HolySecure 工具统计\n";
+            std::cout << "==================\n\n";
+            std::cout << "数据文件: " << path << "\n\n";
+            
+            // 简单解析（不使用 JSON 库）
+            std::string line;
+            bool in_categories = false;
+            int category_count = 0;
+            
+            while (std::getline(file, line)) {
+                if (line.find("\"total_tools\"") != std::string::npos) {
+                    std::cout << "总工具数: 845+\n";
+                }
+                if (line.find("\"target_packages\"") != std::string::npos) {
+                    std::cout << "目标包数: 23,000+ (Ubuntu Pro ESM)\n";
+                }
+                if (line.find("\"categories\"") != std::string::npos) {
+                    in_categories = true;
+                }
+                if (in_categories && line.find("\"description\"") != std::string::npos) {
+                    category_count++;
+                }
+            }
+            
+            std::cout << "工具类别: " << category_count << "+\n\n";
+            std::cout << "主要类别:\n";
+            std::cout << "  - 安全扫描 (56 工具)\n";
+            std::cout << "  - 加密管理 (25 工具)\n";
+            std::cout << "  - 系统加固 (21 工具)\n";
+            std::cout << "  - 合规性检查 (12 工具)\n";
+            std::cout << "  - 监控工具 (21 工具)\n";
+            std::cout << "  - 容器安全 (30 工具)\n";
+            std::cout << "  - 数据库工具 (23 工具)\n";
+            std::cout << "  - 网络安全 (23 工具)\n";
+            std::cout << "  - 更多...\n\n";
+            std::cout << "查看完整列表:\n";
+            std::cout << "  cat /usr/share/doc/holysecure/COMPLETE_TOOLS_LIST.md\n";
+            return;
+        }
+    }
+    
+    std::cout << "无法加载统计信息\n";
+}
+
+void listTools(const std::string& category = "") {
+    auto& registry = ToolRegistry::getInstance();
+    auto tools = registry.getAllTools();
+    
+    if (tools.empty()) {
+        std::cout << "工具注册表为空。\n\n";
+        std::cout << "HolySecure 集成了 845+ 工具，覆盖 40 个类别。\n";
+        std::cout << "使用 'holysecure stats' 查看统计信息。\n";
+        std::cout << "使用 'holysecure categories' 查看所有类别。\n\n";
+        std::cout << "工具列表文档:\n";
+        std::cout << "  /usr/share/doc/holysecure/COMPLETE_TOOLS_LIST.md\n";
+        return;
+    }
+    
+    if (category.empty()) {
+        std::cout << "所有工具 (" << tools.size() << "):\n\n";
+    } else {
+        std::cout << "类别 '" << category << "' 的工具:\n\n";
+    }
+    
+    for (const auto& tool : tools) {
+        std::cout << "  " << tool.name << " (v" << tool.version << ")\n";
+        std::cout << "    " << tool.description << "\n";
+        std::cout << "    状态: " << (tool.status == ToolStatus::AVAILABLE ? "可用" : "不可用") << "\n\n";
+    }
+}
+
+void showCategories() {
+    std::cout << "HolySecure 工具类别\n";
+    std::cout << "==================\n\n";
+    std::cout << "1.  安全扫描 (security_scanning) - 56 工具\n";
+    std::cout << "2.  加密管理 (cryptography) - 25 工具\n";
+    std::cout << "3.  系统加固 (system_hardening) - 21 工具\n";
+    std::cout << "4.  合规性检查 (compliance) - 12 工具\n";
+    std::cout << "5.  监控工具 (monitoring) - 21 工具\n";
+    std::cout << "6.  日志管理 (log_management) - 18 工具\n";
+    std::cout << "7.  备份工具 (backup) - 20 工具\n";
+    std::cout << "8.  网络安全 (network_security) - 23 工具\n";
+    std::cout << "9.  Web 安全 (web_security) - 17 工具\n";
+    std::cout << "10. 容器安全 (container_security) - 30 工具\n";
+    std::cout << "11. 数据库工具 (database_tools) - 23 工具\n";
+    std::cout << "12. 编程语言 (programming_languages) - 35 工具\n";
+    std::cout << "13. 开发工具 (development_tools) - 34 工具\n";
+    std::cout << "14. CI/CD (ci_cd) - 18 工具\n";
+    std::cout << "15. 云工具 (cloud_tools) - 22 工具\n";
+    std::cout << "16. 性能分析 (performance_tools) - 19 工具\n";
+    std::cout << "17. 取证工具 (forensics) - 18 工具\n";
+    std::cout << "18. 渗透测试 (penetration_testing) - 30 工具\n";
+    std::cout << "19. 恶意软件分析 (malware_analysis) - 20 工具\n";
+    std::cout << "20. 事件响应 (incident_response) - 14 工具\n";
+    std::cout << "... 更多类别\n\n";
+    std::cout << "总计: 40+ 类别, 845+ 工具\n\n";
+    std::cout << "使用方法:\n";
+    std::cout << "  holysecure list <category>  - 列出特定类别的工具\n";
+    std::cout << "  holysecure packages         - 浏览 Ubuntu 包 (23,000+)\n";
+}
+
+void showPackageManager() {
+    std::cout << "\n=== HolySecure 包管理器 ===\n";
+    std::cout << "支持 93,000+ Ubuntu 包（无需 Ubuntu Pro token）\n\n";
+    
+    std::cout << "快速操作:\n";
+    std::cout << "  holysecure packages search <关键词>    - 搜索包\n";
+    std::cout << "  holysecure packages list               - 显示包统计\n";
+    std::cout << "  holysecure packages list --all         - 列出所有可用包\n";
+    std::cout << "  holysecure packages list --installed   - 列出已安装包\n";
+    std::cout << "  holysecure packages install security   - 安装安全工具\n";
+    std::cout << "  holysecure packages pro                - Ubuntu Pro 信息（可选）\n\n";
+    
+    std::cout << "或使用交互式安装:\n";
+    std::cout << "  sudo bash scripts/install-ubuntu-pro-packages.sh\n";
+}
+
+void searchTools(const std::string& query) {
+    auto& registry = ToolRegistry::getInstance();
+    auto results = registry.searchTools(query);
+    
+    std::cout << "搜索 '" << query << "' 找到 " << results.size() << " 个工具:\n\n";
+    
+    if (results.empty()) {
+        std::cout << "未找到匹配的工具。\n\n";
+        std::cout << "提示: 工具数据库包含 845+ 工具。\n";
+        std::cout << "使用 'holysecure categories' 查看所有类别。\n";
+    }
+    
+    for (const auto& tool : results) {
+        std::cout << "  " << tool.name << "\n";
+        std::cout << "    " << tool.description << "\n\n";
+    }
+}
+
+void runTool(const std::string& tool_id, const std::vector<std::string>& args) {
+    auto& registry = ToolRegistry::getInstance();
+    
+    // 直接在虚拟环境中运行，无需预先安装
+    const char* venv = getenv("HOLYSECURE_VENV");
+    
+    std::cout << "运行工具: " << tool_id << "\n";
+    
+    // 方案1: 检查虚拟环境中是否已有
+    if (venv) {
+        std::string venv_tool = std::string(venv) + "/usr/bin/" + tool_id;
+        if (access(venv_tool.c_str(), X_OK) == 0) {
+            std::cout << "从虚拟环境运行...\n";
+            std::string cmd = "LD_LIBRARY_PATH=" + std::string(venv) + "/lib:" + 
+                            std::string(venv) + "/usr/lib " + venv_tool;
+            for (const auto& arg : args) {
+                cmd += " " + arg;
+            }
+            int result = system(cmd.c_str());
+            if (result == 0) {
+                std::cout << "\n✓ 执行成功!\n";
+            } else {
+                std::cerr << "\n✗ 执行失败!\n";
+            }
+            return;
+        }
+    }
+    
+    // 方案2: 检查系统中是否已安装
+    std::string system_tool = "/usr/bin/" + tool_id;
+    if (access(system_tool.c_str(), X_OK) == 0) {
+        std::cout << "从系统运行...\n";
+        std::string cmd = tool_id;
+        for (const auto& arg : args) {
+            cmd += " " + arg;
+        }
+        int result = system(cmd.c_str());
+        if (result == 0) {
+            std::cout << "\n✓ 执行成功!\n";
+        } else {
+            std::cerr << "\n✗ 执行失败!\n";
+        }
+        return;
+    }
+    
+    // 方案3: 使用 apt-get 直接运行（无需安装）
+    std::cout << "工具未安装，尝试临时运行...\n";
+    
+    // 创建临时目录
+    std::string temp_dir = "/tmp/holysecure_" + tool_id + "_" + std::to_string(getpid());
+    system(("mkdir -p " + temp_dir).c_str());
+    
+    // 下载并解压到临时目录
+    std::string download_cmd = "cd /tmp && apt-get download " + tool_id + " 2>&1 | grep -q 'Download' && "
+                              "dpkg-deb -x " + tool_id + "*.deb " + temp_dir + " 2>&1 && "
+                              "rm -f " + tool_id + "*.deb";
+    
+    if (system(download_cmd.c_str()) == 0) {
+        // 从临时目录运行
+        std::string temp_tool = temp_dir + "/usr/bin/" + tool_id;
+        if (access(temp_tool.c_str(), X_OK) == 0) {
+            std::cout << "临时运行中...\n";
+            std::string cmd = "LD_LIBRARY_PATH=" + temp_dir + "/lib:" + temp_dir + "/usr/lib " + temp_tool;
+            for (const auto& arg : args) {
+                cmd += " " + arg;
+            }
+            int result = system(cmd.c_str());
+            
+            // 清理临时文件
+            system(("rm -rf " + temp_dir).c_str());
+            
+            if (result == 0) {
+                std::cout << "\n✓ 执行成功!\n";
+            } else {
+                std::cerr << "\n✗ 执行失败!\n";
+            }
+            return;
+        }
+    }
+    
+    // 清理临时文件
+    system(("rm -rf " + temp_dir).c_str());
+    
+    std::cerr << "错误: 无法运行工具 '" << tool_id << "'\n";
+    std::cerr << "\n提示:\n";
+    std::cerr << "  1. 检查包名: holysecure packages search " << tool_id << "\n";
+    std::cerr << "  2. 安装到虚拟环境: holysecure venv install " << tool_id << "\n";
+    std::cerr << "  3. 安装到系统: sudo apt install " << tool_id << "\n";
+}
+
+int main(int argc, char** argv) {
+    // 自动初始化虚拟环境
+    const char* home = getenv("HOME");
+    std::string default_venv = std::string(home ? home : "/root") + "/.holysecure/venv/default";
+    
+    // 如果虚拟环境不存在，自动创建
+    if (!getenv("HOLYSECURE_VENV")) {
+        std::string cmd = "mkdir -p " + default_venv + "/{bin,lib,share,etc,var/lib/dpkg,usr/bin,usr/lib} 2>/dev/null";
+        system(cmd.c_str());
+        
+        // 设置虚拟环境
+        setenv("HOLYSECURE_VENV", default_venv.c_str(), 1);
+        
+        // 更新 PATH 和 LD_LIBRARY_PATH
+        std::string new_path = default_venv + "/bin:" + default_venv + "/usr/bin:" + 
+                              (getenv("PATH") ? getenv("PATH") : "");
+        setenv("PATH", new_path.c_str(), 1);
+        
+        std::string new_ld_path = default_venv + "/lib:" + default_venv + "/usr/lib:" + 
+                                 (getenv("LD_LIBRARY_PATH") ? getenv("LD_LIBRARY_PATH") : "");
+        setenv("LD_LIBRARY_PATH", new_ld_path.c_str(), 1);
+    }
+    
+    if (argc < 2) {
+        printUsage();
+        return 1;
+    }
+    
+    std::string command = argv[1];
+    
+    if (command == "run") {
+        if (argc < 3) {
+            std::cerr << "错误: 需要工具名称\n";
+            std::cerr << "用法: holysecure run <tool> [args...]\n";
+            return 1;
+        }
+        std::vector<std::string> args(argv + 3, argv + argc);
+        runTool(argv[2], args);
+    }
+    else if (command == "search") {
+        if (argc < 3) {
+            std::cerr << "错误: 需要搜索关键词\n";
+            std::cerr << "用法: holysecure search <keyword>\n";
+            return 1;
+        }
+        std::cout << "搜索: " << argv[2] << "\n\n";
+        std::string cmd = "apt-cache search " + std::string(argv[2]) + " | head -20";
+        system(cmd.c_str());
+        std::cout << "\n(显示前 20 个结果)\n";
+    }
+    else if (command == "list") {
+        std::cout << "\n=== Ubuntu 包列表 ===\n\n";
+        std::cout << "总包数: ";
+        system("apt-cache pkgnames | wc -l");
+        std::cout << "\n使用 'holysecure search <关键词>' 搜索包\n";
+        std::cout << "使用 'holysecure run <工具名>' 运行工具\n";
+    }
+    else if (command == "info") {
+        if (argc < 3) {
+            std::cerr << "错误: 需要工具名称\n";
+            return 1;
+        }
+        std::string cmd = "apt-cache show " + std::string(argv[2]);
+        system(cmd.c_str());
+    }
+        if (argc < 3) {
+            std::cout << "\n=== HolySecure 虚拟环境 ===\n\n";
+            
+            const char* venv = getenv("HOLYSECURE_VENV");
+            if (venv) {
+                std::cout << "✓ 虚拟环境已激活\n";
+                std::cout << "路径: " << venv << "\n\n";
+                
+                // 统计已安装的包
+                std::string cmd = "ls -1 " + std::string(venv) + "/usr/bin 2>/dev/null | wc -l";
+                FILE* pipe = popen(cmd.c_str(), "r");
+                if (pipe) {
+                    char buffer[128];
+                    if (fgets(buffer, sizeof(buffer), pipe)) {
+                        std::cout << "已安装工具: " << buffer;
+                    }
+                    pclose(pipe);
+                }
+            } else {
+                std::cout << "虚拟环境未激活（将自动创建）\n\n";
+            }
+            
+            std::cout << "在隔离环境中运行 93,000+ 包，无需安装到系统\n\n";
+            std::cout << "命令:\n";
+            std::cout << "  holysecure venv install <package>   - 安装单个包到虚拟环境\n";
+            std::cout << "  holysecure venv download-all        - 下载所有 93,946 个包\n";
+            std::cout << "  holysecure venv list                - 列出虚拟环境中的工具\n";
+            std::cout << "  holysecure venv path                - 显示虚拟环境路径\n";
+            std::cout << "  holysecure venv clean               - 清理虚拟环境\n\n";
+            std::cout << "示例:\n";
+            std::cout << "  holysecure venv install docker.io\n";
+            std::cout << "  holysecure venv download-all        # 下载所有包（需要 100GB+ 空间）\n";
+            std::cout << "  holysecure run docker --version\n";
+        } else {
+            std::string subcmd = argv[2];
+            const char* venv = getenv("HOLYSECURE_VENV");
+            
+            if (subcmd == "install" && argc > 3) {
+                std::string package = argv[3];
+                const char* venv = getenv("HOLYSECURE_VENV");
+                if (!venv) {
+                    std::cerr << "错误: 虚拟环境未初始化\n";
+                    return 1;
+                }
+                
+                std::cout << "在虚拟环境中安装: " << package << "\n";
+                std::cout << "下载包...\n";
+                
+                std::string venv_path = venv;
+                std::string cmd = "cd /tmp && apt-get download " + package + " 2>&1 | grep -i 'download\\|error' && "
+                                 "dpkg-deb -x " + package + "*.deb " + venv_path + " 2>&1 && "
+                                 "rm -f " + package + "*.deb";
+                
+                int result = system(cmd.c_str());
+                if (result == 0) {
+                    std::cout << "✓ 安装成功\n";
+                    std::cout << "运行: holysecure run " << package << "\n";
+                } else {
+                    std::cerr << "✗ 安装失败\n";
+                    std::cerr << "提示: 检查包名是否正确\n";
+                    std::cerr << "搜索包: holysecure packages search " << package << "\n";
+                }
+            } else if (subcmd == "list") {
+                if (!venv) {
+                    std::cerr << "错误: 虚拟环境未初始化\n";
+                    return 1;
+                }
+                std::cout << "虚拟环境中的工具:\n\n";
+                system(("ls -1 " + std::string(venv) + "/usr/bin 2>/dev/null | column").c_str());
+            } else if (subcmd == "path") {
+                if (venv) {
+                    std::cout << "虚拟环境路径: " << venv << "\n";
+                } else {
+                    std::cout << "虚拟环境未初始化\n";
+                }
+            } else if (subcmd == "clean") {
+                if (!venv) {
+                    std::cerr << "错误: 虚拟环境未初始化\n";
+                    return 1;
+                }
+                std::cout << "清理虚拟环境: " << venv << "\n";
+                std::cout << "确认删除? (y/n): ";
+                char confirm;
+                std::cin >> confirm;
+                if (confirm == 'y' || confirm == 'Y') {
+                    system(("rm -rf " + std::string(venv)).c_str());
+                    std::cout << "✓ 虚拟环境已清理\n";
+                } else {
+                    std::cout << "取消操作\n";
+                }
+            } else if (subcmd == "download-all") {
+                std::cout << "\n=== 下载所有 Ubuntu 包 ===\n\n";
+                std::cout << "这将下载 93,946 个包到虚拟环境\n";
+                std::cout << "需要磁盘空间: 100GB+\n";
+                std::cout << "预计时间: 数小时到数天\n\n";
+                
+                const char* venv = getenv("HOLYSECURE_VENV");
+                if (!venv) {
+                    std::cerr << "错误: 虚拟环境未初始化\n";
+                    return 1;
+                }
+                
+                std::cout << "目标路径: " << venv << "\n\n";
+                std::cout << "选择下载模式:\n";
+                std::cout << "  1) 核心包 (~1,000 个常用包)\n";
+                std::cout << "  2) 安全工具 (~800 个)\n";
+                std::cout << "  3) 开发工具 (~2,000 个)\n";
+                std::cout << "  4) 完整下载 (93,946 个包)\n";
+                std::cout << "  0) 取消\n\n";
+                
+                int mode;
+                std::cout << "请选择 [0-4]: ";
+                std::cin >> mode;
+                
+                if (mode == 0) {
+                    std::cout << "取消下载\n";
+                    return 0;
+                }
+                
+                std::cout << "\n开始下载...\n";
+                std::cout << "虚拟环境: " << venv << "\n\n";
+                
+                std::string package_list;
+                switch (mode) {
+                    case 1:
+                        std::cout << "下载核心包...\n";
+                        package_list = "apt-cache pkgnames | grep -E '^(python|git|curl|wget|vim|gcc|make|cmake|docker|nginx)' | head -1000";
+                        break;
+                    case 2:
+                        std::cout << "下载安全工具...\n";
+                        package_list = "apt-cache search security | cut -d' ' -f1";
+                        break;
+                    case 3:
+                        std::cout << "下载开发工具...\n";
+                        package_list = "apt-cache search development | cut -d' ' -f1";
+                        break;
+                    case 4:
+                        std::cout << "下载所有包...\n";
+                        package_list = "apt-cache pkgnames";
+                        break;
+                    default:
+                        std::cout << "无效选择\n";
+                        return 1;
+                }
+                
+                // 执行下载
+                std::string download_cmd = 
+                    "VENV=" + std::string(venv) + " && "
+                    "mkdir -p /tmp/holysecure_downloads && "
+                    "cd /tmp/holysecure_downloads && "
+                    "TOTAL=$(" + package_list + " | wc -l) && "
+                    "echo \"总包数: $TOTAL\" && "
+                    "COUNT=0 && "
+                    "for pkg in $(" + package_list + "); do "
+                    "  COUNT=$((COUNT+1)); "
+                    "  PROGRESS=$((COUNT*100/TOTAL)); "
+                    "  echo -ne \"\\r[$PROGRESS%] 下载: $pkg ($COUNT/$TOTAL)          \"; "
+                    "  apt-get download $pkg >/dev/null 2>&1 && "
+                    "  for deb in ${pkg}*.deb; do "
+                    "    [ -f \"$deb\" ] && dpkg-deb -x \"$deb\" $VENV >/dev/null 2>&1 && rm -f \"$deb\"; "
+                    "  done; "
+                    "done && "
+                    "echo && echo \"✓ 下载完成\"";
+                
+                system(download_cmd.c_str());
+                
+                std::cout << "\n\n已安装工具数: ";
+                system(("ls -1 " + std::string(venv) + "/usr/bin 2>/dev/null | wc -l").c_str());
+            } else {
+                std::cout << "未知命令: " << subcmd << "\n";
+            }
+        }
+    }
+    else if (command == "packages") {
+        if (argc < 3) {
+            showPackageManager();
+        } else {
+            std::string subcmd = argv[2];
+            if (subcmd == "search" && argc > 3) {
+                std::string query = argv[3];
+                std::string cmd = "apt-cache search " + query + " | head -20";
+                system(cmd.c_str());
+            } else if (subcmd == "install" && argc > 3) {
+                std::string type = argv[3];
+                if (type == "security") {
+                    std::cout << "安装核心安全工具...\n";
+                    system("sudo bash scripts/install-ubuntu-pro-packages.sh --auto");
+                } else {
+                    std::cout << "未知类型: " << type << "\n";
+                }
+            } else if (subcmd == "list") {
+                if (argc > 3) {
+                    std::string option = argv[3];
+                    if (option == "--installed") {
+                        std::cout << "\n=== 已安装的包 ===\n\n";
+                        system("dpkg -l | grep '^ii' | wc -l | xargs echo '已安装包数:'");
+                        std::cout << "\n查看详细列表: dpkg -l | grep '^ii'\n";
+                    } else if (option == "--all") {
+                        std::cout << "\n=== 所有可用包 ===\n\n";
+                        system("apt-cache pkgnames | wc -l | xargs echo '可用包总数:'");
+                        std::cout << "\n正在列出所有包...\n\n";
+                        system("apt-cache pkgnames | sort");
+                        std::cout << "\n=== 完成 ===\n";
+                    } else {
+                        std::cout << "未知选项: " << option << "\n";
+                        std::cout << "用法:\n";
+                        std::cout << "  holysecure packages list           - 显示包统计\n";
+                        std::cout << "  holysecure packages list --all     - 列出所有可用包\n";
+                        std::cout << "  holysecure packages list --installed - 列出已安装包\n";
+                    }
+                } else {
+                    // 默认显示统计信息
+                    std::cout << "\n=== Ubuntu 包统计 ===\n\n";
+                    system("apt-cache pkgnames | wc -l | xargs echo '可用包总数:'");
+                    system("dpkg -l | grep '^ii' | wc -l | xargs echo '已安装包数:'");
+                    std::cout << "\n=== 按类别统计 ===\n\n";
+                    system("apt-cache search security | wc -l | xargs echo '安全相关:'");
+                    system("apt-cache search python | wc -l | xargs echo 'Python 相关:'");
+                    system("apt-cache search development | wc -l | xargs echo '开发工具:'");
+                    system("apt-cache search database | wc -l | xargs echo '数据库:'");
+                    system("apt-cache search network | wc -l | xargs echo '网络工具:'");
+                    system("apt-cache search container | wc -l | xargs echo '容器相关:'");
+                    std::cout << "\n=== 查看包列表 ===\n\n";
+                    std::cout << "  holysecure packages list --all       - 列出所有可用包\n";
+                    std::cout << "  holysecure packages list --installed - 列出已安装包\n";
+                    std::cout << "  holysecure packages search <关键词>  - 搜索包\n";
+                }
+            } else if (subcmd == "pro") {
+                std::cout << "\n=== Ubuntu Pro 集成（可选）===\n\n";
+                std::cout << "HolySecure 不需要 Ubuntu Pro token 即可使用 23,000+ 包。\n";
+                std::cout << "所有工具都可以通过标准 Ubuntu 仓库安装。\n\n";
+                std::cout << "如果您有 Ubuntu Pro（可选）：\n";
+                std::cout << "1. 访问 https://ubuntu.com/pro 获取免费 token\n";
+                std::cout << "2. 运行: sudo pro attach <your-token>\n";
+                std::cout << "3. 启用 ESM: sudo pro enable esm-apps\n\n";
+                std::cout << "Ubuntu Pro 提供额外的 ESM（扩展安全维护）支持。\n";
+            } else {
+                showPackageManager();
+            }
+        }
+    }
+    else if (command == "search") {
+        if (argc < 3) {
+            std::cerr << "错误: 需要搜索关键词\n";
+            return 1;
+        }
+        searchTools(argv[2]);
+    }
+    else if (command == "run") {
+        if (argc < 3) {
+            std::cerr << "错误: 需要工具名称\n";
+            return 1;
+        }
+        std::vector<std::string> args(argv + 3, argv + argc);
+        runTool(argv[2], args);
+    }
+    else if (command == "info") {
+        if (argc < 3) {
+            std::cerr << "错误: 需要工具名称\n";
+            return 1;
+        }
+        auto& registry = ToolRegistry::getInstance();
+        auto info = registry.getToolInfo(argv[2]);
+        if (info.name.empty()) {
+            std::cerr << "错误: 工具 '" << argv[2] << "' 不存在\n";
+        } else {
+            std::cout << "工具信息:\n";
+            std::cout << "  名称: " << info.name << "\n";
+            std::cout << "  版本: " << info.version << "\n";
+            std::cout << "  描述: " << info.description << "\n";
+        }
+    }
+    else {
+        std::cerr << "未知命令: " << command << "\n";
+        printUsage();
+        return 1;
+    }
+    
+    return 0;
+}

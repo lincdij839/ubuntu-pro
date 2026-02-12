@@ -1,0 +1,30 @@
+[Unit]
+Description=HolySecure Server - Central Management Server
+Documentation=https://github.com/holysecure/holysecure
+After=network-online.target postgresql.service redis-server.service
+Wants=network-online.target
+Requires=postgresql.service redis-server.service
+
+[Service]
+Type=simple
+User=holysecure
+Group=holysecure
+ExecStart=/usr/bin/holysecure-server
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+# 安全加固
+NoNewPrivileges=true
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/holysecure /var/log/holysecure
+
+# 资源限制
+LimitNOFILE=65536
+LimitNPROC=4096
+
+[Install]
+WantedBy=multi-user.target
